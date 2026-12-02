@@ -21,6 +21,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 public class MainActivity extends Activity {
+    static volatile boolean visible;
     private WebView wv;
     private SharedPreferences sp;
 
@@ -90,6 +91,7 @@ public class MainActivity extends Activity {
         st.setAllowFileAccess(true);
         st.setAllowUniversalAccessFromFileURLs(true);
         st.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+        st.setMediaPlaybackRequiresUserGesture(false);
         wv.setWebChromeClient(new WebChromeClient());
         wv.setWebViewClient(new WebViewClient() {
             private int tries = 0;
@@ -105,6 +107,12 @@ public class MainActivity extends Activity {
         setContentView(wv);
         wv.postDelayed(() -> wv.loadUrl(url), mode.equals("sec") ? 500 : 0);
     }
+
+    @Override
+    protected void onResume() { super.onResume(); visible = true; }
+
+    @Override
+    protected void onPause() { visible = false; super.onPause(); }
 
     @Override
     public void onBackPressed() {

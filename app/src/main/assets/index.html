@@ -19,6 +19,15 @@ header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:s
 .sun{width:52px;height:30px;border-radius:52px 52px 0 0;background:var(--sun);position:relative;box-shadow:0 0 0 6px var(--sunbg);margin-bottom:6px}
 .sun:after{content:"";position:absolute;inset:auto -14px -6px -14px;height:3px;background:var(--ink);border-radius:3px}
 .logo{display:block;width:60px;height:60px;object-fit:contain;flex:none}
+.hr{display:flex;align-items:center;gap:10px}
+.menu{position:relative}
+.mbtn{border:1px solid var(--line);background:var(--card);border-radius:10px;width:42px;height:42px;cursor:pointer;padding:0}
+.mbtn span{display:block;width:20px;height:2px;background:var(--ink);margin:4px auto;border-radius:2px}
+.mdrop{display:none;position:absolute;left:0;top:calc(100% + 6px);min-width:170px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 6px 20px rgba(0,0,0,.18);padding:6px;z-index:30}
+.mdrop.open{display:block}
+.mlabel{padding:6px 10px;color:var(--mut);font-size:13px;border-bottom:1px solid var(--line);margin-bottom:4px}
+.mitem{display:block;width:100%;text-align:right;border:0;background:none;color:var(--bad);font:inherit;font-weight:700;padding:10px;border-radius:8px;cursor:pointer}
+.mitem:hover{background:var(--blue)}
 h1{font-size:26px;line-height:1.2;margin:0;font-weight:800}
 .sub{color:var(--mut);font-size:14px}
 .seg{display:flex;background:var(--blue);border-radius:12px;padding:4px;gap:4px}
@@ -87,7 +96,7 @@ function encS(txt){const p=te.encode(txt),nonce=crypto.getRandomValues(new Uint8
 function decS(b){const x=unb64(b),body=x.subarray(0,x.length-32),tag=x.subarray(x.length-32),t=hmac(KM,body);let d=0;for(let i=0;i<32;i++)d|=t[i]^tag[i];if(d)throw 0;
  const c=body.subarray(16),k=ks(body.subarray(0,16),c.length),p=new Uint8Array(c.length);for(let i=0;i<c.length;i++)p[i]=c[i]^k[i];return td.decode(p)}
 const LK='shorouk-lan-v2',FILEMODE=!location.protocol.startsWith('http');
-let D={p:[],v:[],s:[]},SRV={p:[],v:[],s:[]},Q=[],ready=false,offline=false,ver=-1,IPS=[],TK=null,SETUP=null,CE=/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+let D={p:[],v:[],s:[]},SRV={p:[],v:[],s:[],n:[]},Q=[],ready=false,offline=false,ver=-1,IPS=[],TK=null,SETUP=null,CE=/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 let SA=FILEMODE?(()=>{try{return localStorage.getItem('shorouk-sa')||''}catch(e){return ''}})():'';
 try{const x=JSON.parse(localStorage.getItem(LK));if(x){SRV=x.SRV||SRV;Q=x.Q||[]}}catch(e){}
 const persist=()=>{try{localStorage.setItem(LK,JSON.stringify({SRV,Q}))}catch(e){}};
@@ -98,12 +107,19 @@ async function api(u,b){const r=await fetch(base()+u,{method:b?'POST':'GET',head
 const KEY={patients:'p',visits:'v',settings:'s'};
 const dm=m=>{if(CACHE.has(m))return CACHE.get(m);let o;try{o=JSON.parse(decS(m))}catch(e){o={dx:'(تعذر فك التشفير)',rx:'',nt:''}}CACHE.set(m,o);return o};
 function rebuild(){const d={p:SRV.p.map(x=>({...x})),v:SRV.v.map(x=>({...x})),s:SRV.s.map(x=>({...x}))};
- for(const o of Q){const l=d[o.k],i=l.findIndex(x=>x.id===o.rec.id);i<0?l.push({...o.rec}):Object.assign(l[i],o.rec)}
+ for(const o of Q){const l=d[o.k];if(!l)continue;const i=l.findIndex(x=>x.id===o.rec.id);i<0?l.push({...o.rec}):Object.assign(l[i],o.rec)}
  if(KE)for(const v of d.v)if(v.m)Object.assign(v,dm(v.m));
  D=d}
-const queueOp=(k,rec)=>{Q.push({k,rec});persist();rebuild();render(true);poll.now()};
+const queueOp=(k,rec,n)=>{const op={k,rec};if(n&&NP[n]!==false&&S.role==='doc')op.n=n;Q.push(op);persist();rebuild();render(true);poll.now()};
 const put=(c,o)=>queueOp(KEY[c],o);
-const upd=(id,f)=>queueOp('v',Object.assign({id},f));
+const upd=(id,f,n)=>queueOp('v',Object.assign({id},f),n);
+let NP={};try{NP=JSON.parse(localStorage.getItem('shorouk-np'))||{}}catch(e){}
+let NSEEN=0;try{NSEEN=+localStorage.getItem('shorouk-nseen')||0}catch(e){}
+const setNP=(k,v)=>{NP[k]=v;try{localStorage.setItem('shorouk-np',JSON.stringify(NP))}catch(e){}};
+function beep(){try{const a=new(window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.connect(g);g.connect(a.destination);o.frequency.value=880;g.gain.value=.2;o.start();setTimeout(()=>{o.stop();a.close()},400)}catch(e){}try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}}
+function alertSec(l){toast('🔔 '+l.join(' · '),8000);beep()}
+function callSec(){queueOp('n',{id:uid(),vid:S.open||''});toast('تم استدعاء السكرتارية')}
+function notifCard(){return `<div class="card"><div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center"><b>إشعار السكرتارية:</b><label style="display:flex;gap:6px;align-items:center;color:var(--ink)"><input type="checkbox" style="width:auto;margin:0" ${NP.enter!==false?'checked':''} onchange="setNP('enter',this.checked)"> عند دخول مريض للكشف</label><label style="display:flex;gap:6px;align-items:center;color:var(--ink)"><input type="checkbox" style="width:auto;margin:0" ${NP.done!==false?'checked':''} onchange="setNP('done',this.checked)"> عند انتهاء الكشف</label><button class="btn ghost sm" onclick="callSec()">🔔 استدعاء السكرتارية</button></div></div>`}
 async function poll(){
  if(poll.busy)return;clearTimeout(poll.t);
  if(S.role){poll.busy=true;
@@ -111,7 +127,8 @@ async function poll(){
    if(!TK){const r=await api('/api/login',{role:S.rl,pin:S.pin});TK=r.token}
    if(Q.length){const n=Q.length;try{await api('/api/ops',{ops:Q.slice(0,n)})}catch(e){if(e.status!==400)throw e}Q.splice(0,n);persist();ver=-1}
    const d=await api('/api/data?ver='+ver),was=offline;offline=false;
-   if(!d.same){const old=new Set(SRV.v.filter(v=>v.st==='arrived').map(v=>v.id));SRV={p:d.p,v:d.v,s:d.s};ver=d.ver;persist();rebuild();
+   if(!d.same){const old=new Set(SRV.v.filter(v=>v.st==='arrived').map(v=>v.id));SRV={p:d.p,v:d.v,s:d.s,n:d.n||[]};ver=d.ver;persist();rebuild();
+    if(S.role==='sec'&&d.n){const fresh=d.n.filter(x=>x.t>NSEEN);if(fresh.length){NSEEN=Math.max(...d.n.map(x=>x.t));try{localStorage.setItem('shorouk-nseen',String(NSEEN))}catch(e){}if(ready)alertSec(fresh.map(x=>x.text))}}
     if(ready&&S.role==='doc'&&D.v.some(v=>v.st==='arrived'&&!old.has(v.id)))toast('وصل مريض جديد');render(true)}
    else if(was)render(true);
    ready=true}
@@ -130,9 +147,9 @@ function loginView(){
  const err=S.err?`<div style="color:var(--bad);font-weight:700;margin:8px 0">${h(S.err)}</div>`:'';
  const on=r=>S.lr===r?'on':'';let b;
  if(CE&&(SETUP===false||S.setup)){
-  b=`<p class="sub">${SETUP?'تغيير الرقم السري للسكرتارية':'إعداد الأرقام السرية (4 أحرف على الأقل)'}</p><div style="text-align:right">${SETUP?'<label>الرقم السري الحالي للدكتور<input id="sc" type="password" autocomplete="off"></label>':'<label>الرقم السري للدكتور<input id="sd" type="password" autocomplete="new-password"></label>'}<label style="margin-top:10px">${SETUP?'الرقم السري الجديد للسكرتارية':'الرقم السري للسكرتارية'}<input id="ss" type="password" autocomplete="new-password"></label></div>${SETUP?'':'<p class="sub">لو الدكتور نسي رقمه السري، التشخيص والعلاج المسجّلين مش هيتفتحوا تاني.</p>'}${err}<div style="display:flex;gap:8px;justify-content:center;margin-top:10px"><button class="btn" onclick="setup()">حفظ</button>${SETUP?'<button class="btn ghost" onclick="S.setup=false;S.err=\'\';render()">رجوع</button>':''}</div>`;
+  b=`<p class="sub">${SETUP?'تغيير الرقم السري للسكرتارية':'إعداد الأرقام السرية (4 أحرف على الأقل)'}</p><div style="text-align:right">${SETUP?'<label>الرقم السري الحالي للدكتور<input id="sc" maxlength="16" oninput="this.value=this.value.slice(0,16)" type="password" autocomplete="off"></label>':'<label>الرقم السري للدكتور<input id="sd" maxlength="16" oninput="this.value=this.value.slice(0,16)" type="password" autocomplete="new-password"></label>'}<label style="margin-top:10px">${SETUP?'الرقم السري الجديد للسكرتارية':'الرقم السري للسكرتارية'}<input id="ss" maxlength="16" oninput="this.value=this.value.slice(0,16)" type="password" autocomplete="new-password"></label></div>${SETUP?'':'<p class="sub">لو الدكتور نسي رقمه السري، التشخيص والعلاج المسجّلين مش هيتفتحوا تاني.</p>'}${err}<div style="display:flex;gap:8px;justify-content:center;margin-top:10px"><button class="btn" onclick="setup()">حفظ</button>${SETUP?'<button class="btn ghost" onclick="S.setup=false;S.err=\'\';render()">رجوع</button>':''}</div>`;
  }else if(SETUP===false)b='<p class="empty">الإعداد لسه ماتمش. اعمله الأول من موبايل السكرتارية (اللي شغّال عليه البرنامج).</p>';
- else b=`<div class="seg" style="margin:10px 0"><button class="${on('secretary')}" onclick="S.lr='secretary';render(true)">السكرتارية</button><button class="${on('doctor')}" onclick="S.lr='doctor';render(true)">الدكتور</button></div><div style="text-align:right">${FILEMODE?`<label style="margin-bottom:10px">عنوان جهاز السكرتارية<input id="sa" inputmode="url" placeholder="192.168.43.1:8000" value="${h(SA)}"></label>`:''}<label>الرقم السري<input id="lp" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')login()"></label></div>${err}<div style="margin-top:10px"><button class="btn" onclick="login()">دخول</button></div>${CE&&SETUP?'<div style="margin-top:14px"><a href="#" class="sub" onclick="S.setup=true;S.err=\'\';render();return false">تغيير رقم السكرتارية</a></div>':''}`;
+ else b=`<div class="seg" style="margin:10px 0"><button class="${on('secretary')}" onclick="S.lr='secretary';render(true)">السكرتارية</button><button class="${on('doctor')}" onclick="S.lr='doctor';render(true)">الدكتور</button></div><div style="text-align:right">${FILEMODE?`<label style="margin-bottom:10px">عنوان جهاز السكرتارية<input id="sa" inputmode="url" placeholder="192.168.43.1:8000" value="${h(SA)}"></label>`:''}<label>الرقم السري<input id="lp" maxlength="16" oninput="this.value=this.value.slice(0,16)" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')login()"></label></div>${err}<div style="margin-top:10px"><button class="btn" onclick="login()">دخول</button></div>${CE&&SETUP?'<div style="margin-top:14px"><a href="#" class="sub" onclick="S.setup=true;S.err=\'\';render();return false">تغيير رقم السكرتارية</a></div>':''}`;
  $('app').innerHTML=`<div class="card" style="max-width:420px;margin:8vh auto 0;text-align:center"><img src="${LOGO}" alt="عيادة الشروق" style="display:block;width:150px;height:150px;object-fit:contain;margin:0 auto 10px">${b}</div>`;
 }
 async function login(){
@@ -154,10 +171,11 @@ async function login(){
  S.rl=S.lr;S.pin=pin;TK=r.token||null;S.role=S.lr==='doctor'?'doc':'sec';S.err='';
  if(S.role==='doc'&&r.esalt)setKey(pbk(te.encode(pin),unhex(r.esalt),10000));
  rebuild();render();poll.now()}
-function logout(){S.role=null;S.pin=null;TK=null;KE=KM=null;CACHE.clear();S.open=null;S.pat=null;S.tab='q';rebuild();render()}
+function toggleMenu(e){e.stopPropagation();S.menu=!S.menu;render(true)}
+function logout(){S.menu=false;S.role=null;S.pin=null;TK=null;KE=KM=null;CACHE.clear();S.open=null;S.pat=null;S.tab='q';rebuild();render()}
 async function setup(){
  const d=$('sd')?$('sd').value:'',s=$('ss').value,c=$('sc')?$('sc').value:'';
- if(s.length<4||(!SETUP&&d.length<4)){S.err='الرقم السري 4 أحرف على الأقل';render(true);return}
+ if(s.length<4||s.length>16||(!SETUP&&(d.length<4||d.length>16))){S.err='الرقم السري من 4 إلى 16 خانة';render(true);return}
  try{await api('/api/setup',{doctor:d,secretary:s,current:c});SETUP=true;S.setup=false;S.err='';toast('تم الحفظ');render()}
  catch(e){S.err=e.status===403?'الرقم السري الحالي للدكتور غلط':'تعذر الحفظ';render(true)}
 }
@@ -189,7 +207,7 @@ function perms(){return `<div class="card"><h2>صلاحيات السكرتاري
 function setPerm(k,v){const o={id:'secretary'};for(const x in PD)o[x]=x===k?v:sp(x);put('settings',o)}
 const pat=id=>D.p.find(p=>p.id===id)||{name:'؟',phone:''};
 const visitsOf=pid=>D.v.filter(v=>v.pid===pid).sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time));
-function toast(m){const e=document.createElement('div');e.className='toast';e.textContent=m;document.body.appendChild(e);setTimeout(()=>e.remove(),2000)}
+function toast(m,ms){const e=document.createElement('div');e.className='toast';e.textContent=m;document.body.appendChild(e);setTimeout(()=>e.remove(),ms||2000)}
 
 function render(keep){
  if(!S.role){loginView();return}
@@ -201,7 +219,7 @@ function render(keep){
  const wait=tv.filter(v=>v.st==='arrived'||v.st==='inroom').length,done=tv.filter(v=>v.st==='done');
  const rev=done.reduce((s,v)=>s+(+v.fee||0),0);
  let o=`<header><div class="brand"><img class="logo" src="${LOGO}" alt="شعار عيادة الشروق"><div><h1>عيادة الشروق</h1><div class="sub">للأمراض الجلدية</div></div></div>
- <div class="sub">${S.role==='sec'?'شاشة السكرتارية':'شاشة الدكتور'} · <a href="#" onclick="logout();return false" style="color:inherit">تسجيل خروج</a>${sync}</div></header>
+ <div class="hr"><div class="sub">${S.role==='sec'?'شاشة السكرتارية':'شاشة الدكتور'}${sync}</div><div class="menu"><button class="mbtn" aria-label="القائمة" aria-expanded="${S.menu?'true':'false'}" onclick="toggleMenu(event)"><span></span><span></span><span></span></button><div class="mdrop${S.menu?' open':''}"><div class="mlabel">${S.role==='sec'?'السكرتارية':'الدكتور'}</div><button class="mitem" onclick="logout()">تسجيل خروج</button></div></div></div></header>
  <div class="stats"><div class="st"><b>${tv.length}</b><span>حجوزات اليوم</span></div><div class="st"><b>${wait}</b><span>في الانتظار</span></div><div class="st"><b>${done.length}</b><span>تم كشفهم</span></div>${can('money')?`<div class="st"><b>${rev}</b><span>إيراد اليوم (ج)</span></div>`:''}</div>
  <div class="tabs"><button class="${S.tab==='q'?'on':''}" onclick="setTab('q')">كشوفات اليوم</button>${can('patients')?`<button class="${S.tab==='p'?'on':''}" onclick="setTab('p')">المرضى</button>`:''}${S.role==='doc'?`<button class="${S.tab==='s'?'on':''}" onclick="setTab('s')">صلاحيات السكرتارية</button><button class="${S.tab==='l'?'on':''}" onclick="setTab('l')">سجل التعديلات</button><button class="${S.tab==='t'?'on':''}" onclick="setTab('t')">أنواع الزيارات</button>`:''}</div>`;
  o+=S.tab==='t'?typesView():S.tab==='l'?logView():S.tab==='s'?perms():S.tab==='p'?patients():queue();
@@ -213,10 +231,11 @@ const $=id=>document.getElementById(id);
 function setTab(t){TL=null;S.tab=t;S.pat=null;render()}
 
 function queue(){
- let o='';
+ let o=S.role==='doc'?notifCard():'';
  if(S.role==='sec'&&can('book'))o+=`<div class="card"><h2>حجز جديد</h2><div class="grid">
  <label>اسم المريض<input id="fn" autocomplete="off"></label>
- <label>رقم الموبايل<input id="fp" inputmode="tel" autocomplete="off"></label>
+ <label>رقم الموبايل<input id="fp" inputmode="tel" maxlength="13" autocomplete="off" oninput="this.value=this.value.replace(/[٠-٩]/g,c=>c.charCodeAt(0)-1632).replace(/[^0-9]/g,'').slice(0,13)"></label>
+ <label class="full">العنوان<input id="fa" maxlength="120" autocomplete="off"></label>
  <label>نوع الزيارة<select id="ft" onchange="setFee()">${types().map(t=>'<option>'+h(t.name)+'</option>').join('')}</select></label>
  <label>الموعد<input id="fh" type="time" value="${pad(new Date().getHours())}:00"></label>
  <label style="${can('money')?'':'display:none'}">سعر الكشف (ج)<input id="ff" type="number" min="0" value="${types()[0].fee}" ${can('editFee')?'':'readonly'}></label>
@@ -240,16 +259,18 @@ function queue(){
  return o+'</div>';
 }
 async function book(){
- const n=$('fn').value.trim(),ph=$('fp').value.trim();
+ const n=$('fn').value.trim(),ph=$('fp').value.trim(),ad=$('fa').value.trim();
  if(!n||!ph){toast('اكتب الاسم ورقم الموبايل');return}
+ if(!/^[0-9]{1,13}$/.test(ph)){toast('رقم الموبايل أرقام فقط وحد أقصى 13 رقم');return}
  let p=D.p.find(x=>nph(x.phone)===nph(ph));
- if(!p){p={id:uid(),name:n,phone:ph};await put('patients',p)}
+ if(!p){p={id:uid(),name:n,phone:ph,addr:ad};await put('patients',p)}
+ else if(ad&&p.addr!==ad){await put('patients',{id:p.id,addr:ad})}
  const v=mk(p.id,today(),$('fh').value||'10:00',$('ft').value,+$('ff').value||0,'booked');
- $('fn').value='';$('fp').value='';
+ $('fn').value='';$('fp').value='';$('fa').value='';
  await put('visits',v);toast('تم الحجز');
 }
-function setSt(id,st){upd(id,{st})}
-function startVisit(id){setSt(id,'inroom');S.open=id;render();window.scrollTo({top:0,behavior:'smooth'})}
+function setSt(id,st,n){upd(id,{st},n)}
+function startVisit(id){setSt(id,'inroom','enter');S.open=id;render();window.scrollTo({top:0,behavior:'smooth'})}
 function visitForm(v){
  const p=pat(v.pid),prev=visitsOf(v.pid).filter(x=>x.id!==v.id&&x.st==='done').slice(0,2);
  return `<div class="card"><h2>كشف: ${h(p.name)}</h2>
@@ -260,7 +281,7 @@ function visitForm(v){
  <label>موعد المتابعة<input id="nx" type="date" value="${h(v.nx)}"></label>
  <div style="align-self:end;display:flex;gap:8px"><button class="btn" onclick="finish('${v.id}')">حفظ وإنهاء الكشف</button><button class="btn ghost" onclick="S.open=null;render()">إغلاق</button></div></div></div>`;
 }
-function finish(id){upd(id,{m:encS(JSON.stringify({dx:$('dx').value.trim(),rx:$('rx').value.trim(),nt:$('nt').value.trim()})),nx:$('nx').value,st:'done'});
+function finish(id){upd(id,{m:encS(JSON.stringify({dx:$('dx').value.trim(),rx:$('rx').value.trim(),nt:$('nt').value.trim()})),nx:$('nx').value,st:'done'},'done');
  S.open=null;toast('تم حفظ الكشف');render();window.scrollTo({top:0,behavior:'smooth'})}
 function visLite(v){return `<div class="vis"><b>${h(v.date)}</b> <small>· ${h(v.type)}</small>${v.nx?'<br><small>المتابعة: '+h(v.nx)+'</small>':''}</div>`}
 function visHtml(v){return `<div class="vis"><b>${h(v.date)}</b> <small>· ${h(v.type)}</small><br>${v.dx?'<b>التشخيص:</b> '+h(v.dx)+'<br>':''}${v.rx?'<b>العلاج:</b> '+h(v.rx)+'<br>':''}${v.nt?'<small>'+h(v.nt)+'</small><br>':''}${v.nx?'<small>المتابعة: '+h(v.nx)+'</small>':''}</div>`}
@@ -268,7 +289,7 @@ function visHtml(v){return `<div class="vis"><b>${h(v.date)}</b> <small>· ${h(v
 function patients(){
  if(S.pat){const p=pat(S.pat),vs=visitsOf(S.pat).filter(v=>v.st==='done');
   return `<div class="card"><button class="btn ghost sm" onclick="S.pat=null;render()">رجوع للقائمة</button>
-  <h2 style="margin-top:12px">${h(p.name)}</h2><div class="sub">${h(p.phone)}</div>
+  <h2 style="margin-top:12px">${h(p.name)}</h2><div class="sub">${h(p.phone)}</div>${p.addr?`<div class="sub">${h(p.addr)}</div>`:''}
   <div style="margin:10px 0">${S.role==='sec'&&can('book')?`<button class="btn sm" onclick="quickBook('${p.id}')">احجز له النهارده</button>`:''}</div>
   ${vs.length?vs.map(S.role==='doc'?visHtml:visLite).join(''):'<div class="empty">مفيش زيارات مسجلة لسه.</div>'}</div>`}
  return `<div class="card"><label>ابحث بالاسم أو الموبايل<input id="sq" value="${h(S.q)}" oninput="S.q=this.value;$('pl').innerHTML=plist()" autocomplete="off"></label><div id="pl" style="margin-top:6px">${plist()}</div></div>`;
@@ -280,6 +301,7 @@ function plist(){
 }
 function showPat(id){S.tab='p';S.pat=id;render()}
 function quickBook(id){put('visits',(t=>mk(id,today(),pad(new Date().getHours())+':00',t.name,t.fee,'booked'))(types().find(x=>x.name==='متابعة')||types()[0]));toast('تم الحجز');S.tab='q';S.pat=null;render()}
+addEventListener('click',()=>{if(S.menu){S.menu=false;render(true)}});
 loadInfo();
 render();
 poll();
