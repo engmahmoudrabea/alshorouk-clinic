@@ -328,6 +328,9 @@ public class ClinicServer {
                 if (bad) { res.add("denied"); continue; }
             }
             rec.remove("u");
+            if (kk.equals("v") && rec.get("time") != null && !String.valueOf(rec.get("time")).matches("([01][0-9]|2[0-3]):[0-5][0-9]")) { res.add("bad"); continue; }
+            if (kk.equals("p") && rec.get("age") != null && !(rec.get("age") instanceof Number && ((Number) rec.get("age")).doubleValue() >= 0 && ((Number) rec.get("age")).doubleValue() <= 150)) { res.add("bad"); continue; }
+            if (kk.equals("s") && "sched".equals(rec.get("id")) && rec.get("gap") != null && !(rec.get("gap") instanceof Number && ((Number) rec.get("gap")).doubleValue() >= 1 && ((Number) rec.get("gap")).doubleValue() <= 240)) { res.add("bad"); continue; }
             String id = (String) rec.get("id");
             if (kk.equals("v") && rec.get("pid") instanceof String && remap.containsKey(rec.get("pid"))) rec.put("pid", remap.get(rec.get("pid")));
             if (kk.equals("p")) {
